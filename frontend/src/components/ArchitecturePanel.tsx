@@ -8,12 +8,33 @@ import { CopyButton } from './CopyButton';
 import { Empty, Notice, Spinner } from './ui';
 
 let counter = 0;
+/** Mermaid's own drawing area can be too small and cut off the outer nodes, so it is measured again. */
+function withFullArea(svg: string): string {
+  const box = document.createElement('div');
+  box.style.cssText = 'position:absolute;left:-99999px;top:0;visibility:hidden';
+  box.innerHTML = svg;
+  document.body.append(box);
+  try {
+    const image = box.querySelector('svg')!;
+    const { x, y, width, height } = image.getBBox();
+    if (!width || !height) return svg;
+    const pad = 16;
+    const [w, h] = [Math.ceil(width) + 2 * pad, Math.ceil(height) + 2 * pad];
+    image.setAttribute('viewBox', `${Math.floor(x) - pad} ${Math.floor(y) - pad} ${w} ${h}`);
+    image.setAttribute('width', String(w));
+    image.setAttribute('height', String(h));
+    return image.outerHTML;
+  } finally {
+    box.remove();
+  }
+}
+
 /** Mermaid is large, so it loads only when a diagram is drawn. */
 async function draw(source: string, theme: 'dark' | 'default'): Promise<string> {
   const { default: mermaid } = await import('mermaid');
   // Labels come from scanned code. The strict level and plain SVG text keep markup in them harmless.
   mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme, htmlLabels: false, maxEdges: 2000, maxTextSize: 200_000, fontFamily: 'Arial, sans-serif', flowchart: { htmlLabels: false, useMaxWidth: false } });
-  return (await mermaid.render(`architecture-${++counter}`, source)).svg;
+  return withFullArea((await mermaid.render(`architecture-${++counter}`, source)).svg);
 }
 
 export function ArchitecturePanel({ scan }: { scan: FullScan }) {
