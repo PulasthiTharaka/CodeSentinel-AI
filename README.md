@@ -8,7 +8,9 @@
 [![Firebase](https://img.shields.io/badge/Firebase-optional-DD2C00?logo=firebase&logoColor=white)](https://firebase.google.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
 
-[Features](#features) · [Quick start](#quick-start-windows-powershell) · [Test pack](#test-pack) · [Command line](#scan-from-the-command-line) · [Privacy](#where-data-goes) · [Known limits](#known-limits)
+[Features](#features) · [Screenshots](#screenshots) · [Quick start](#quick-start-windows-powershell) · [Test pack](#test-pack) · [Command line](#scan-from-the-command-line) · [Privacy](#where-data-goes) · [Known limits](#known-limits)
+
+![Overview of a scan: health score 17 of 100, severity chart and issues by category](docs/screenshots/overview.png)
 
 ## Features
 
@@ -44,6 +46,19 @@
 - GitHub Actions workflow
 
 **Privacy:** uploaded code is deleted from the server's disk during the scan. Source code is never stored in Firestore. Complete results stay in your browser (IndexedDB).
+
+## Screenshots
+
+All screenshots show the built-in sample data.
+
+| | |
+| --- | --- |
+| **Findings with a before and after fix**<br>![A critical finding with the code before and after the fix](docs/screenshots/findings.png) | **OWASP Top 10:2025 with reasons**<br>![OWASP categories marked Pass or Fail, each with a reason](docs/screenshots/owasp.png) |
+| **Scan comparison**<br>![Health score rising from 27 to 40, with three fixed issues](docs/screenshots/compare.png) | **Test pack**<br>![Nine generated files, each with a download button](docs/screenshots/test-pack.png) |
+
+**Architecture diagram**
+
+![Diagram from frontend modules through API routes and the sign-in check to the database](docs/screenshots/architecture.png)
 
 ## Quick start (Windows PowerShell)
 
