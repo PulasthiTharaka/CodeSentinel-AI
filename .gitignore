@@ -26,7 +26,6 @@ blob-report/
 # Local tools
 .firebase/
 .firebaserc
-.claude/
 .vscode/
 .idea/
 .DS_Store
