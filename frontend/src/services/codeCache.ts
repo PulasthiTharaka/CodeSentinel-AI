@@ -3,7 +3,7 @@ import type { CodeFix, FullScan, ScanDetails } from '../types';
 /**
  * This browser's own database. Before/after excerpts contain source code, so they never go to Firestore
  * and stay in `fixes`, keyed by user and scan. `full` holds complete scans of signed-in users, whose cloud record
- * may be shortened. `demo` holds the scans of demo mode.
+ * may be shortened. `demo` holds the real scans of people without an account; its name is older than that.
  */
 type Fixes = Record<string, CodeFix>;
 type StoreName = 'fixes' | 'demo' | 'full';
@@ -52,7 +52,7 @@ export const deleteFull = (uid: string, scanId: string) => quiet(tx('full', 'rea
 export const keepStorage = () => { try { void navigator.storage?.persist?.().catch(() => undefined); } catch { /* Not supported. */ } };
 
 /** These reject when the browser has no database, so the caller can fall back. */
-export const demoDb = {
+export const localDb = {
   all: () => tx<FullScan[]>('demo', 'readonly', (s) => s.getAll()),
   put: (scan: FullScan) => tx('demo', 'readwrite', (s) => s.put(scan, scan.summary.scanId)),
   remove: (id: string) => tx('demo', 'readwrite', (s) => s.delete(id)),

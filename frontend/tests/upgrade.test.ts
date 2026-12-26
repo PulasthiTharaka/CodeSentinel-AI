@@ -6,8 +6,9 @@ import { parse } from 'yaml';
 import { demoScans } from '../src/data/demoData';
 import { buildArchitecture } from '../src/services/architecture';
 import type { LiveResult } from '../src/services/api';
-import { demoDb, deleteFull, loadFull, saveFull } from '../src/services/codeCache';
+import { localDb, deleteFull, loadFull, saveFull } from '../src/services/codeCache';
 import { buildWorkbook } from '../src/services/excelExport';
+import { createDemoStore, demoFlag } from '../src/services/demoMode';
 import { prepareDetails } from '../src/services/firestoreStore';
 import { mergeLive } from '../src/services/live';
 import { buildOpenApi, openApiPath } from '../src/services/openapi';
@@ -22,6 +23,8 @@ import type { Endpoint, Finding, FullScan, IssueStatus } from '../src/types';
 
 vi.mock('../src/services/firebase', () => ({ db: {}, auth: {} }));
 const scan = demoScans()[0]!;
+/** The same data, as if a person had scanned it. */
+const real = (scanId: string): FullScan => ({ summary: { ...scan.summary, scanId, isDemo: false }, details: { ...scan.details, scanId } });
 const make = (over: Partial<Finding>): Finding => ({ id: 'F_1', title: 'Bug', severity: 'High', category: 'Security', cwe: 'CWE-79', file: 'a.ts', line: 10, confidence: 90, explanation: 'Why', recommendation: 'Do', source: 'patterns', fix: null, ...over });
 const withFindings = (findings: Finding[], findingStatus: Record<string, IssueStatus> = {}, over: Partial<FullScan['details']> = {}): FullScan => ({ summary: { ...scan.summary, ...tally(findings, findingStatus) }, details: { ...scan.details, findings, findingStatus, ...over } });
 const route = (method: string, path: string, extra: Partial<Endpoint> = {}): Endpoint => ({ method, path, file: 'a.ts', line: 1, authHint: true, ...extra });
@@ -43,26 +46,26 @@ describe('AI disputes', () => {
 });
 
 describe('storage', () => {
-  afterEach(async () => { vi.unstubAllGlobals(); await demoDb.clear(); });
+  afterEach(async () => { vi.unstubAllGlobals(); await localDb.clear(); });
   const memory = (limit = Infinity) => {
     const data = new Map<string, string>();
     return { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => { if (v.length > limit) throw new DOMException('Full', 'QuotaExceededError'); data.set(k, v); }, removeItem: (k: string) => { data.delete(k); } };
   };
-  const huge = () => { const s = structuredClone(scan); s.summary.scanId = s.details.scanId = 'huge'; s.details.findings = Array.from({ length: 3000 }, (_, i) => make({ id: `F_${i}`, explanation: 'x'.repeat(2500) })); return s; };
+  const huge = () => { const s = structuredClone(scan); s.summary.isDemo = false; s.summary.scanId = s.details.scanId = 'huge'; s.details.findings = Array.from({ length: 3000 }, (_, i) => make({ id: `F_${i}`, explanation: 'x'.repeat(2500) })); return s; };
   it('keeps a scan far above 5 MB in IndexedDB', async () => {
     vi.stubGlobal('localStorage', memory(5_000_000));
     const big = huge();
     expect(JSON.stringify(big).length).toBeGreaterThan(7_000_000);
-    await createLocalStore(() => []).save(big);
+    await createLocalStore().save(big);
     // A new store reads from the database, like a reload.
-    expect((await createLocalStore(() => []).details('huge'))!.findings).toHaveLength(3000);
+    expect((await createLocalStore().details('huge'))!.findings).toHaveLength(3000);
   });
   it('falls back to localStorage without a database, and says when that is full', async () => {
     vi.stubGlobal('localStorage', memory(5_000_000));
     vi.stubGlobal('indexedDB', { open: () => { throw new Error('blocked'); } });
-    await createLocalStore(() => []).save(scan);
-    expect(await createLocalStore(() => []).details(scan.summary.scanId)).toBeTruthy();
-    await expect(createLocalStore(() => []).save(huge())).rejects.toThrow('full or blocked');
+    await createLocalStore().save(real('mine'));
+    expect(await createLocalStore().details('mine')).toBeTruthy();
+    await expect(createLocalStore().save(huge())).rejects.toThrow('full or blocked');
   });
   it('keeps the complete scan of a signed-in user here, and only a slim one in the cloud', async () => {
     await saveFull('u', 'huge', huge().details);
@@ -74,6 +77,35 @@ describe('storage', () => {
     expect(JSON.stringify(doc)).not.toContain('SOURCE CODE');
     expect(Object.keys(doc)).not.toContain('shortened');
     expect(doc.findings.every((f) => f.fix === null)).toBe(true);
+  });
+});
+
+describe('sample data', () => {
+  afterEach(async () => { vi.unstubAllGlobals(); await localDb.clear(); });
+  it('is not there by default', async () => {
+    expect(await createLocalStore().list()).toEqual([]);
+    expect(demoFlag.get()).toBe(false);
+  });
+  it('is removed when an earlier version saved it among real scans', async () => {
+    const old = [real('older'), ...demoScans()];
+    vi.stubGlobal('localStorage', { getItem: (k: string) => (k === 'cs-demo-scans-v1' ? JSON.stringify(old) : null), removeItem: () => undefined });
+    for (const s of [real('mine'), ...demoScans()]) await localDb.put(s);
+    expect((await createLocalStore().list()).map((s) => s.scanId).sort()).toEqual(['mine', 'older']);
+    expect((await localDb.all()).map((s) => s.summary.scanId).sort()).toEqual(['mine', 'older']);
+  });
+  it('stays apart from real scans, in memory only', async () => {
+    await createLocalStore().save(real('mine'));
+    const demo = createDemoStore(demoScans());
+    expect((await demo.list()).every((s) => s.isDemo)).toBe(true);
+    await expect(demo.save(real('other'))).rejects.toThrow('real scan');
+    const id = 'demo-vibe-shop';
+    const f = (await demo.details(id))!.findings[0]!;
+    await demo.setFindingStatus(id, f.id, 'Fixed', scan.summary);
+    expect((await demo.details(id))!.findingStatus[f.id]).toBe('Fixed');
+    await demo.remove(id);
+    expect(await demo.list()).toHaveLength(demoScans().length - 1);
+    expect((await createLocalStore().list()).map((s) => s.scanId)).toEqual(['mine']);
+    expect(await localDb.all()).toHaveLength(1);
   });
 });
 

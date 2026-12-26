@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { demoScans } from '../data/demoData';
 import { api, ApiError, type LiveResult, type ScanStatus } from '../services/api';
+import { createDemoStore, demoFlag } from '../services/demoMode';
 import { mergeLive } from '../services/live';
 import { createLocalStore, type ScanStore } from '../services/scanStore';
 import { tally, toFullScan } from '../services/scoring';
@@ -23,7 +24,10 @@ interface ScanValue {
   cancel: () => Promise<void>;
   clearScanError: () => void;
   getScan: (scanId: string) => Promise<FullScan | null>;
-  addSample: () => Promise<string>;
+  /** Sample data is loaded. `scans` then holds only samples, otherwise only real scans. */
+  demo: boolean;
+  loadDemo: () => void;
+  clearDemo: () => void;
   setFindingStatus: (scan: FullScan, findingId: string, status: IssueStatus) => Promise<FullScan>;
   setUatStatus: (scan: FullScan, caseId: string, status: UatStatus) => Promise<FullScan>;
   setUatCases: (scan: FullScan, cases: UatCase[]) => Promise<FullScan>;
@@ -45,7 +49,12 @@ const recall = (uid: string) => { try { return localStorage.getItem(activeKey(ui
 export function ScanProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const uid = user?.uid ?? '';
-  const [store, setStore] = useState<ScanStore | null>(null);
+  /** The real scans, and the samples while they are loaded. Pages only ever see one of the two. */
+  const [own, setOwn] = useState<ScanStore | null>(null);
+  const [samples, setSamples] = useState<ScanStore | null>(null);
+  const store = samples ?? own;
+  const shown = useRef(store);
+  shown.current = store;
   const [scans, setScans] = useState<ScanSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -59,16 +68,17 @@ export function ScanProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
-    setStore(null);
+    setOwn(null);
+    setSamples(user && demoFlag.get() ? createDemoStore(demoScans()) : null);
     setScans([]);
     memory.current.clear();
     if (!user) return;
     setLoading(true);
     setError(null);
-    if (user.isDemo) setStore(createLocalStore(demoScans));
+    if (user.isLocal) setOwn(createLocalStore());
     else {
       import('../services/firestoreStore').then(
-        (m) => { if (!cancelled) setStore(m.createFirestoreStore(user.uid)); },
+        (m) => { if (!cancelled) setOwn(m.createFirestoreStore(user.uid)); },
         () => { if (!cancelled) { setError('Your scans could not be loaded. Reload the page.'); setLoading(false); } },
       );
     }
@@ -78,14 +88,19 @@ export function ScanProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async (s: ScanStore) => {
     try {
-      setScans(await s.list());
+      const list = await s.list();
+      // The view changed meanwhile, and its own list is on the way.
+      if (shown.current !== s) return;
+      setScans(list);
       setError(null);
     } catch (err) {
+      if (shown.current !== s) return;
       console.error(err);
       setError('Your scans could not be loaded. Check your connection and the Firestore setup, then try again.');
-    } finally {
       setLoading(false);
+      return;
     }
+    setLoading(false);
   }, []);
   useEffect(() => { if (store) void refresh(store); }, [store, refresh]);
 
@@ -97,24 +112,37 @@ export function ScanProvider({ children }: { children: ReactNode }) {
     return () => { abort.abort(); clearInterval(timer); };
   }, []);
 
+  const showDemo = useCallback((on: boolean) => {
+    demoFlag.set(on);
+    for (const [id, s] of memory.current) if (s.summary.isDemo) memory.current.delete(id);
+    setScans([]);
+    setError(null);
+    setLoading(true);
+    setSamples(on ? createDemoStore(demoScans()) : null);
+  }, []);
+  const loadDemo = useCallback(() => showDemo(true), [showDemo]);
+  const clearDemo = useCallback(() => showDemo(false), [showDemo]);
+
   const persist = useCallback(async (scan: FullScan) => {
-    if (!store) return;
+    if (!own) return;
+    // A real result ends the demo, so that the two never appear together.
+    if (demoFlag.get()) clearDemo();
     try {
-      await store.save(scan);
+      await own.save(scan);
       setUnsaved(null);
       setScanError(null);
-      await refresh(store);
+      await refresh(own);
     } catch (err) {
       console.error(err);
       setUnsaved(scan);
       setScanError('The scan finished, but it could not be saved. Keep this tab open and try saving again.');
     }
-  }, [store, refresh]);
+  }, [own, refresh, clearDemo]);
 
   // Follow a running scan from any page, and resume after a reload.
   const activeId = active?.scanId;
   useEffect(() => {
-    if (!activeId || !store) return;
+    if (!activeId || !own) return;
     let timer = 0;
     let stopped = false;
     let failures = 0;
@@ -149,7 +177,7 @@ export function ScanProvider({ children }: { children: ReactNode }) {
     };
     void poll();
     return () => { stopped = true; clearTimeout(timer); };
-  }, [activeId, store, uid, persist]);
+  }, [activeId, own, uid, persist]);
 
   const track = useCallback((scanId: string) => {
     remember(uid, scanId);
@@ -235,21 +263,13 @@ export function ScanProvider({ children }: { children: ReactNode }) {
     setScans((list) => list.filter((s) => s.scanId !== scanId));
   }, [store]);
 
-  const addSample = useCallback(async () => {
-    const sample = demoScans()[0]!;
-    const scanId = `demo-${crypto.randomUUID()}`;
-    await store!.save({ summary: { ...sample.summary, scanId, createdAt: new Date().toISOString() }, details: { ...sample.details, scanId } });
-    await refresh(store!);
-    return scanId;
-  }, [store, refresh]);
-
   const reload = useCallback(() => { if (store) { setLoading(true); void refresh(store); } }, [store, refresh]);
   const clearScanError = useCallback(() => setScanError(null), []);
 
   const value = useMemo<ScanValue>(() => ({
     scans, loading, error, reload, health, healthChecked, active, scanError, retrySave: unsaved ? () => void persist(unsaved) : null,
-    track, cancel, clearScanError, getScan, addSample, setFindingStatus, setUatStatus, setUatCases, saveLive, remove,
-  }), [scans, loading, error, reload, health, healthChecked, active, scanError, unsaved, persist, track, cancel, clearScanError, getScan, addSample, setFindingStatus, setUatStatus, setUatCases, saveLive, remove]);
+    track, cancel, clearScanError, getScan, demo: samples !== null, loadDemo, clearDemo, setFindingStatus, setUatStatus, setUatCases, saveLive, remove,
+  }), [scans, loading, error, reload, health, healthChecked, active, scanError, unsaved, persist, track, cancel, clearScanError, getScan, samples, loadDemo, clearDemo, setFindingStatus, setUatStatus, setUatCases, saveLive, remove]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

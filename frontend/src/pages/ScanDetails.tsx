@@ -176,7 +176,7 @@ export default function ScanDetails() {
           {area && <button type="button" className="btn-secondary" aria-label={`Stop showing only ${area.name}`} onClick={() => setArea(null)}>{area.kind === 'module' ? 'Module' : 'Folder'}: {area.name}<X className="h-4 w-4" aria-hidden /></button>}
         </div>
         {visible.length ? (<>
-          <ul className="divide-y divide-line">{visible.slice(0, shown).map((f) => <FindingRow key={f.id} finding={f} status={statusOf(f, d.findingStatus)} onStatus={(n) => void change(f.id, n)} open={open === f.id} onToggle={() => setOpen(open === f.id ? null : f.id)} diffsStayLocal={user?.isDemo === false} provider={s.aiProvider} undecided={awaitsDecision(f, d.findingStatus)} />)}</ul>
+          <ul className="divide-y divide-line">{visible.slice(0, shown).map((f) => <FindingRow key={f.id} finding={f} status={statusOf(f, d.findingStatus)} onStatus={(n) => void change(f.id, n)} open={open === f.id} onToggle={() => setOpen(open === f.id ? null : f.id)} diffsStayLocal={user?.isLocal === false} provider={s.aiProvider} undecided={awaitsDecision(f, d.findingStatus)} />)}</ul>
           {visible.length > shown && <div className="border-t border-line p-4 text-center"><button type="button" className="btn-secondary" onClick={() => setLimit(shown + PAGE)}>Show {Math.min(PAGE, visible.length - shown)} more of {visible.length - shown}</button></div>}
         </>
         ) : (

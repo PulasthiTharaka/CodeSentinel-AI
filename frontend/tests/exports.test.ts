@@ -119,15 +119,16 @@ it('shortens a very large project for the cloud, and says so', async () => {
   expect(doc.engines.at(-1)).toMatchObject({ id: 'storage', state: 'partial' });
 });
 
-it('upgrades demo scans saved before providers were recorded', async () => {
+it('upgrades scans saved before providers were recorded', async () => {
   const old = structuredClone(scan) as unknown as { summary: Record<string, unknown>; details: { findings: { source: string }[]; engines: { id: string }[] } };
+  old.summary.isDemo = false;
   delete old.summary.aiProvider;
   delete old.summary.aiModel;
   for (const f of old.details.findings) if (f.source === 'ai') f.source = 'claude';
   for (const e of old.details.engines) if (e.id === 'ai') e.id = 'claude';
   vi.stubGlobal('localStorage', { getItem: () => JSON.stringify([old]), setItem: () => undefined });
   const { createLocalStore } = await import('../src/services/scanStore');
-  const store = createLocalStore(() => []);
+  const store = createLocalStore();
   expect((await store.list())[0]).toMatchObject({ aiProvider: 'Anthropic Claude', aiModel: null });
   expect((await store.details(scan.summary.scanId))!.findings[0]!.source).toBe('ai');
   vi.unstubAllGlobals();

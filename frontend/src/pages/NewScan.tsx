@@ -105,7 +105,7 @@ export default function NewScan() {
   }
 
   const offline = healthChecked && !health;
-  const blocked = health !== null && (!health.authConfigured || (health.authRequired && user?.isDemo === true));
+  const blocked = health !== null && (!health.authConfigured || (health.authRequired && user?.isLocal === true));
   const ai = health?.ai;
   const useAi = wantsAi && ai?.ready === true;
   const pickMode = (next: boolean) => {
@@ -157,7 +157,7 @@ export default function NewScan() {
       <PageHeader title="New scan">Scan a whole project at once. Dependencies, build output and images are skipped. Source files are deleted as soon as scanning finishes.</PageHeader>
       <div className="mb-6 max-w-3xl space-y-3 empty:hidden">
         {offline && <Notice tone="warn">The scanning server is not running, so new scans are unavailable. Sample scans still work.</Notice>}
-        {blocked && <Notice tone="warn">{health.authConfigured ? 'Live scans need an account. Sign out of the demo and sign in to scan your own code.' : 'The server has no sign-in configured. Set FIREBASE_PROJECT_ID, or ALLOW_UNAUTHENTICATED=true for local use.'}</Notice>}
+        {blocked && <Notice tone="warn">{health.authConfigured ? 'Live scans need an account. Sign out here, then sign in to scan your own code.' : 'The server has no sign-in configured. Set FIREBASE_PROJECT_ID, or ALLOW_UNAUTHENTICATED=true for local use.'}</Notice>}
       </div>
       <form className="panel max-w-3xl" onSubmit={submit}>
         <div role="group" aria-label="Source" className="flex overflow-x-auto overflow-y-hidden border-b border-line px-3">

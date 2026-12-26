@@ -1,7 +1,8 @@
 import { GitCompareArrows, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Empty, ModeBadge, Notice, PageHeader, SampleTag, Spinner } from '../components/ui';
+import { NoScans } from '../components/DemoData';
+import { ModeBadge, Notice, PageHeader, SampleTag, Spinner } from '../components/ui';
 import { useScans } from '../context/ScanContext';
 import { formatDateTime } from '../services/format';
 import { scoreLabel, totalFindings } from '../services/scoring';
@@ -14,7 +15,7 @@ export default function History() {
   const [failed, setFailed] = useState(false);
   if (loading) return <Spinner label="Loading scans" />;
   if (error) return <Notice tone="error" action={<button type="button" className="btn-secondary" onClick={reload}>Try again</button>}>{error}</Notice>;
-  if (!scans.length) return <Empty title="No scans yet" action={<Link to="/scan" className="btn-primary">New scan</Link>}>Finished scans are listed here.</Empty>;
+  if (!scans.length) return <NoScans>Run your first project scan. Finished scans are listed here.</NoScans>;
   const repeated = new Set(scans.map((s) => s.projectName).filter((p, i, all) => all.indexOf(p) !== i));
   return (
     <>

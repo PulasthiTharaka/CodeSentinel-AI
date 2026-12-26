@@ -1,6 +1,6 @@
 import { FileSpreadsheet, Loader2 } from 'lucide-react';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { NoScans } from '../components/DemoData';
 import { ScanPicker, useSelectedScan } from '../components/ScanPicker';
 import { Checkbox, Empty, Notice, PageHeader, SampleTag, Spinner } from '../components/ui';
 import { useScans } from '../context/ScanContext';
@@ -24,7 +24,7 @@ export default function UATGenerator() {
 
   if (loading) return <Spinner label="Loading test cases" />;
   if (error) return <Notice tone="error">The scan could not be loaded. Reload the page.</Notice>;
-  if (!scan) return <Empty title="Scan a project first" action={<Link className="btn-primary" to="/scan">New scan</Link>}>Test cases are written from the routes and forms found in your code.</Empty>;
+  if (!scan) return <NoScans>Test cases are written from the routes and forms found in your code.</NoScans>;
 
   const { summary, details } = scan;
   const cases = details.uatCases;

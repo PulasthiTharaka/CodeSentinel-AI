@@ -96,7 +96,12 @@ In a second window, in the same folder:
 npm.cmd --prefix frontend run dev
 ```
 
-Open http://localhost:5173 and choose **Open the demo**. It shows sample projects, and **New scan** checks your own. No key is needed.
+Open http://localhost:5173 and choose one:
+
+- **Start scanning:** an empty workspace for your own projects. Open **New scan** to begin.
+- **Open the demo:** sample projects to look around in.
+
+No key is needed. Sample data is never loaded by itself and never shown together with your own scans. Choose **Clear demo data** at the top of any page to go back to them. An empty workspace also has a **Load demo data** button.
 
 ### 4. Add Gemini (optional, free plan)
 
@@ -316,7 +321,7 @@ To run k6 from the app, also set `K6_RUNNER_ENABLED=true` and list the hosts you
 | Uploaded source | Server temp folder, deleted during the scan |
 | Source code, with detected secrets removed | The AI provider you chose, only for AI Enhanced scans |
 | Dependency names and versions, and names of imported packages missing from `package.json` | npm registry |
-| Findings, scores, test cases | Your Firestore project, or the browser in demo mode |
+| Findings, scores, test cases | Your Firestore project, or the browser when you use no account. Sample data is not saved |
 | Before and after code, and the patch | The browser that ran the scan (IndexedDB). Never Firestore |
 | Complete results of large projects | The browser that ran the scan. Firestore gets a shortened copy |
 | Command-line reports | Only the output folder on your computer |

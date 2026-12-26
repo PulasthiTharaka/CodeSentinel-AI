@@ -5,6 +5,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useScans } from '../context/ScanContext';
 import { useTheme } from '../context/ThemeContext';
+import { DemoBanner } from './DemoData';
 import { Notice } from './ui';
 
 const NAV = [
@@ -73,6 +74,7 @@ export function Layout() {
       <main id="main" className="min-w-0 px-4 py-6 sm:px-8 sm:py-8">
         <div className="mx-auto max-w-6xl">
           <div className="space-y-3 [&:not(:empty)]:mb-6">
+            <DemoBanner />
             {scanError && (
               <Notice tone="error" action={<div className="flex gap-2">
                 {retrySave && <button type="button" className="btn-secondary" onClick={retrySave}>Save again</button>}

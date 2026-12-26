@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { CategoryBars, RiskTrend, SeverityDonut } from '../components/Charts';
-import { Empty, ModeBadge, Notice, PageHeader, SampleTag, Spinner } from '../components/ui';
+import { NoScans } from '../components/DemoData';
+import { ModeBadge, Notice, PageHeader, SampleTag, Spinner } from '../components/ui';
 import { useScans } from '../context/ScanContext';
 import { formatDateTime, plural } from '../services/format';
 import { scoreLabel, totalFindings } from '../services/scoring';
@@ -30,29 +31,12 @@ const Kpi = ({ label, value, note }: { label: string; value: number; note: strin
 );
 
 export default function Dashboard() {
-  const { scans, loading, error, reload, addSample } = useScans();
-  const navigate = useNavigate();
+  const { scans, loading, error, reload } = useScans();
   const [selected, setSelected] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
-  const [addError, setAddError] = useState(false);
 
   if (loading) return <Spinner label="Loading scans" />;
   if (error) return <Notice tone="error" action={<button type="button" className="btn-secondary" onClick={reload}>Try again</button>}>{error}</Notice>;
-  const sample = async () => {
-    setAdding(true);
-    setAddError(false);
-    try { navigate(`/scans/${await addSample()}`); } catch { setAddError(true); setAdding(false); }
-  };
-  if (!scans.length) {
-    return (
-      <div className="space-y-4">
-        <Empty title="Scan your first project" action={<><Link to="/scan" className="btn-primary">New scan</Link><button type="button" className="btn-secondary" disabled={adding} onClick={sample}>Add a sample scan</button></>}>
-          Upload a ZIP, paste a GitHub link or drop in a snippet. Your scores and trends appear here.
-        </Empty>
-        {addError && <Notice tone="error">The sample could not be saved. Try again.</Notice>}
-      </div>
-    );
-  }
+  if (!scans.length) return <NoScans>Run your first project scan. Your scores and trends then appear here.</NoScans>;
 
   const projects = [...new Set(scans.map((s) => s.projectName))];
   const project = selected && projects.includes(selected) ? selected : projects[0]!;

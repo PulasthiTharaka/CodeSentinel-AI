@@ -1,10 +1,10 @@
-import { demoDb } from './codeCache';
+import { localDb } from './codeCache';
 import { lockFindings, tally } from './scoring';
 import type { FullScan, IssueStatus, ScanDetails, ScanSummary, UatCase, UatStatus } from '../types';
 
 export type SummaryPatch = Pick<ScanSummary, 'severityCounts' | 'categoryCounts' | 'healthScore'>;
 
-/** Where scans live: Firestore when signed in, this browser in demo mode. */
+/** Where scans live: Firestore when signed in, otherwise this browser. Sample scans have their own store. */
 export interface ScanStore {
   list(): Promise<ScanSummary[]>;
   details(scanId: string): Promise<ScanDetails | null>;
@@ -16,21 +16,18 @@ export interface ScanStore {
 }
 
 const KEY = 'cs-demo-scans-v1';
-const SEEDED = 'cs-demo-seeded';
+/** Earlier versions saved sample scans among the real ones. */
+const isReal = (s: FullScan) => !s.summary.isDemo;
 
 /** Scans saved by earlier versions called the AI source "claude" and did not record the provider. */
-function upgrade(scan: FullScan, samples: FullScan[]): FullScan {
-  const next = upgradeFields(scan, samples);
+function upgrade(scan: FullScan): FullScan {
+  const next = upgradeFields(scan);
   if (!next.details.findings.some((f) => f.likelyFalsePositive)) return next;
   const findings = lockFindings(next.details.findings);
   return { summary: { ...next.summary, ...tally(findings, next.details.findingStatus) }, details: { ...next.details, findings } };
 }
 
-function upgradeFields(scan: FullScan, samples: FullScan[]): FullScan {
-  // Samples saved before newer checks existed take them from the current samples.
-  const sample = scan.summary.isDemo && !scan.details.project?.supplyChain ? samples.find((x) => x.summary.scanId === scan.summary.scanId) ?? samples[0] : undefined;
-  if (sample) scan = { ...scan, details: { ...scan.details, accessibility: sample.details.accessibility, hygiene: sample.details.hygiene, endpoints: sample.details.endpoints, project: sample.details.project, patch: sample.details.patch,
-    findings: scan.details.findings.map((f) => ({ ...f, module: sample.details.findings.find((x) => x.file === f.file)?.module })) } };
+function upgradeFields(scan: FullScan): FullScan {
   if (scan.summary.aiProvider !== undefined) return scan;
   const findings = scan.details.findings.map((f) => ((f.source as string) === 'claude' ? { ...f, source: 'ai' as const } : f));
   const aiProvider = scan.details.engines.some((e) => e.id === 'claude' && (e.state === 'ok' || e.state === 'partial')) ? 'Anthropic Claude' : null;
@@ -40,45 +37,42 @@ function upgradeFields(scan: FullScan, samples: FullScan[]): FullScan {
 const get = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
 
 /**
- * Demo store, seeded with sample scans on first use. Scans of large projects exceed the 5 MB of localStorage,
- * so they live in IndexedDB. Browsers that block it keep using localStorage.
+ * Scans of people who use the app without an account. It starts empty. Large projects exceed the 5 MB of
+ * localStorage, so scans live in IndexedDB. Browsers that block it keep using localStorage.
  */
-export function createLocalStore(seed: () => FullScan[]): ScanStore {
+export function createLocalStore(): ScanStore {
   let loading: Promise<FullScan[]> | null = null;
   let scans: FullScan[] = [];
   let database = true;
 
   const load = async (): Promise<FullScan[]> => {
-    let old: FullScan[] | null = null;
+    let old: FullScan[] = [];
     try {
       const raw = get(KEY);
-      if (raw) old = JSON.parse(raw) as FullScan[];
-    } catch { /* Corrupt data: start from the samples. */ }
+      if (raw) old = (JSON.parse(raw) as FullScan[]).filter(isReal);
+    } catch { /* Corrupt data: start empty. */ }
     try {
-      const stored = await demoDb.all();
-      if (stored.length || get(SEEDED)) {
-        scans = stored;
-        // Left from an earlier version, or from a time when the database was blocked.
-        for (const s of old ?? []) if (!stored.some((x) => x.summary.scanId === s.summary.scanId)) { scans.push(s); await demoDb.put(s); }
-      } else {
-        scans = old ?? seed();
-        for (const s of scans) await demoDb.put(s);
-      }
+      const stored = await localDb.all();
+      // Removing a leftover sample may fail without harm: it is filtered out again next time.
+      for (const s of stored) if (!isReal(s)) await localDb.remove(s.summary.scanId).catch(() => undefined);
+      scans = stored.filter(isReal);
+      // Left from an earlier version, or from a time when the database was blocked.
+      for (const s of old) if (!scans.some((x) => x.summary.scanId === s.summary.scanId)) { scans.push(s); await localDb.put(s); }
       try {
-        localStorage.setItem(SEEDED, '1');
         localStorage.removeItem(KEY);
-      } catch { /* The samples come back if every scan is deleted. */ }
+        localStorage.removeItem('cs-demo-seeded');
+      } catch { /* Read again next time. */ }
     } catch {
       database = false;
-      scans = old ?? seed();
+      scans = old;
     }
-    return (scans = scans.map((s) => upgrade(s, seed())));
+    return (scans = scans.map(upgrade));
   };
   const ready = async () => { await (loading ??= load()); return scans; };
   const keep = async (changed: FullScan | null, removed?: string) => {
     if (database) {
-      if (changed) await demoDb.put(changed);
-      if (removed) await demoDb.remove(removed);
+      if (changed) await localDb.put(changed);
+      if (removed) await localDb.remove(removed);
       return;
     }
     try {

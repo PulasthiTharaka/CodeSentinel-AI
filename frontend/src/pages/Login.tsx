@@ -13,7 +13,7 @@ const EXAMPLE = {
 };
 
 export default function Login() {
-  const { user, loading, startDemo } = useAuth();
+  const { user, loading, startLocal } = useAuth();
   const location = useLocation();
   const [mode, setMode] = useState<'in' | 'up'>('in');
   const [email, setEmail] = useState('');
@@ -84,14 +84,16 @@ export default function Login() {
                 )}
               </div>
               <div className="mt-8 border-t border-line pt-6">
-                <button type="button" className="btn-ghost w-full" onClick={startDemo}>Explore with sample data</button>
+                <button type="button" className="btn-ghost w-full" onClick={() => startLocal(true)}>Explore with sample data</button>
               </div>
             </>
           ) : (
             <>
-              <h2 className="text-2xl">Try it with sample data</h2>
-              <p className="mt-2 text-muted">Sign-in is not set up yet, so everything stays in this browser. Add your Firebase settings to <code className="font-mono text-sm">frontend/.env.local</code> to turn on accounts.</p>
-              <button type="button" className="btn-primary mt-6 w-full" onClick={startDemo}>Open the demo</button>
+              <h2 className="text-2xl">Start without an account</h2>
+              <p className="mt-2 text-muted">Sign-in is not set up yet, so your scans stay in this browser. Add your Firebase settings to <code className="font-mono text-sm">frontend/.env.local</code> to turn on accounts.</p>
+              <button type="button" className="btn-primary mt-6 w-full" onClick={() => startLocal(false)}>Start scanning</button>
+              <button type="button" className="btn-secondary mt-3 w-full" onClick={() => startLocal(true)}>Open the demo</button>
+              <p className="mt-2 text-center text-sm text-muted">The demo shows sample projects. You can clear it at any time.</p>
             </>
           )}
         </div>

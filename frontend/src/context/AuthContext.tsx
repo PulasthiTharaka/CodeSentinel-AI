@@ -1,11 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { demoFlag } from '../services/demoMode';
 import { firebaseEnabled } from '../services/firebaseConfig';
 
-export interface AppUser { uid: string; name: string; isDemo: boolean }
-interface AuthValue { user: AppUser | null; loading: boolean; startDemo: () => void; signOut: () => Promise<void> }
+export interface AppUser { uid: string; name: string; /** Uses the app without an account. */ isLocal: boolean }
+interface AuthValue { user: AppUser | null; loading: boolean; startLocal: (withDemo: boolean) => void; signOut: () => Promise<void> }
 
 const Ctx = createContext<AuthValue | null>(null);
-const DEMO: AppUser = { uid: 'demo', name: 'Demo user', isDemo: true };
+const LOCAL: AppUser = { uid: 'demo', name: 'Local user', isLocal: true };
 const FLAG = 'cs-demo-session';
 
 const session = {
@@ -14,7 +15,7 @@ const session = {
 };
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [demo, setDemo] = useState(session.get);
+  const [local, setLocal] = useState(session.get);
   const [account, setAccount] = useState<AppUser | null>(null);
   const [loading, setLoading] = useState(firebaseEnabled);
 
@@ -25,23 +26,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     import('../services/firebase').then(({ watchUser }) => {
       if (cancelled) return;
       stop = watchUser((u) => {
-        setAccount(u ? { uid: u.uid, name: u.displayName || u.email || 'Account', isDemo: false } : null);
-        if (u) { session.set(false); setDemo(false); }
+        setAccount(u ? { uid: u.uid, name: u.displayName || u.email || 'Account', isLocal: false } : null);
+        if (u) { session.set(false); setLocal(false); }
         setLoading(false);
       });
     }, () => setLoading(false));
     return () => { cancelled = true; stop(); };
   }, []);
 
-  const startDemo = useCallback(() => { session.set(true); setDemo(true); }, []);
+  const startLocal = useCallback((withDemo: boolean) => { demoFlag.set(withDemo); session.set(true); setLocal(true); }, []);
   const signOut = useCallback(async () => {
+    demoFlag.set(false);
     session.set(false);
-    setDemo(false);
+    setLocal(false);
     if (account) await (await import('../services/firebase')).signOutUser();
   }, [account]);
 
-  const user = account ?? (demo ? DEMO : null);
-  const value = useMemo(() => ({ user, loading, startDemo, signOut }), [user, loading, startDemo, signOut]);
+  const user = account ?? (local ? LOCAL : null);
+  const value = useMemo(() => ({ user, loading, startLocal, signOut }), [user, loading, startLocal, signOut]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

@@ -1,7 +1,7 @@
-import { Link } from 'react-router-dom';
+import { NoScans } from '../components/DemoData';
 import { ExportButtons } from '../components/ExportButtons';
 import { ScanPicker, useSelectedScan } from '../components/ScanPicker';
-import { Empty, ModeBadge, Notice, PageHeader, SampleTag, Spinner } from '../components/ui';
+import { ModeBadge, Notice, PageHeader, SampleTag, Spinner } from '../components/ui';
 import { formatDateTime, plural } from '../services/format';
 import { totalFindings } from '../services/scoring';
 
@@ -9,7 +9,7 @@ export default function Reports() {
   const { id, scan, select, error, loading } = useSelectedScan();
   if (loading) return <Spinner label="Loading reports" />;
   if (error) return <Notice tone="error">The scan could not be loaded. Reload the page.</Notice>;
-  if (!scan) return <Empty title="Nothing to export yet" action={<Link className="btn-primary" to="/scan">New scan</Link>}>Reports are created from finished scans.</Empty>;
+  if (!scan) return <NoScans>Reports are created from finished scans.</NoScans>;
   const { summary: s, details: d } = scan;
   return (
     <>

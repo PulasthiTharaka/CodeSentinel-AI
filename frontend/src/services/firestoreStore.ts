@@ -57,7 +57,8 @@ export function createFirestoreStore(uid: string): ScanStore {
         const { userId: _userId, ...summary } = d.data();
         // Scans saved before AI providers were recorded have no such fields.
         return { aiProvider: null, aiModel: null, ...summary } as ScanSummary;
-      });
+        // Earlier versions could save a sample scan to the account.
+      }).filter((s) => !s.isDemo);
     },
     async details(id) {
       const [snap, fixes, full] = await Promise.all([getDoc(detailsRef(id)), loadFixes(uid, id), loadFull(uid, id)]);
