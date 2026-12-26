@@ -1,0 +1,33 @@
+# Secrets
+.env
+.env*
+!.env.example
+*.pem
+*.key
+serviceAccount*.json
+*-firebase-adminsdk-*.json
+
+# Dependencies and build output
+node_modules/
+dist/
+build/
+*.tsbuildinfo
+
+# Reports, logs and temporary files
+/tmp/
+tmp/
+*.log
+coverage/
+codesentinel-reports/
+test-results/
+playwright-report/
+blob-report/
+
+# Local tools
+.firebase/
+.firebaserc
+.claude/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

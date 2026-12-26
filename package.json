@@ -1,0 +1,10 @@
+{
+  "name": "codesentinel-ai",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Shortcuts for the two apps. They have their own dependencies.",
+  "scripts": {
+    "scan": "node backend/node_modules/tsx/dist/cli.mjs backend/cli/scan.ts"
+  }
+}

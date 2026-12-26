@@ -1,0 +1,62 @@
+rules_version = '2';
+
+// Everything not matched below is denied.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function ownsExisting() {
+      return signedIn() && request.auth.uid == resource.data.userId;
+    }
+    function ownsIncoming() {
+      return signedIn() && request.auth.uid == request.resource.data.userId;
+    }
+    // Ownership and identity never change after creation.
+    function keepsIdentity() {
+      return request.resource.data.userId == resource.data.userId
+        && request.resource.data.scanId == resource.data.scanId;
+    }
+
+    // Small summaries for the dashboard and history.
+    match /scans/{scanId} {
+      function valid() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['userId', 'scanId', 'projectName', 'sourceType', 'createdAt', 'summary',
+            'healthScore', 'severityCounts', 'categoryCounts', 'uatCount', 'aiProvider', 'aiModel', 'isDemo'])
+          && d.keys().hasAll(['userId', 'scanId', 'projectName', 'createdAt', 'healthScore'])
+          && d.scanId == scanId
+          && d.projectName is string && d.projectName.size() <= 100
+          && d.createdAt is string && d.createdAt.size() <= 40
+          && d.summary is string && d.summary.size() <= 10000
+          && (d.get('aiProvider', null) == null || (d.aiProvider is string && d.aiProvider.size() <= 60))
+          && (d.get('aiModel', null) == null || (d.aiModel is string && d.aiModel.size() <= 200))
+          && d.healthScore is number && d.healthScore >= 0 && d.healthScore <= 100;
+      }
+      allow read, delete: if ownsExisting();
+      allow create: if ownsIncoming() && valid();
+      allow update: if ownsExisting() && keepsIdentity() && valid();
+    }
+
+    // Findings, test cases and engine status. The app removes code excerpts before writing.
+    match /scanDetails/{scanId} {
+      function valid() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['userId', 'scanId', 'durationMs', 'fileStats', 'findings', 'findingStatus',
+            'endpoints', 'forms', 'uatCases', 'engines', 'accessibility', 'hygiene', 'project', 'live', 'omittedFindings'])
+          && d.keys().hasAll(['userId', 'scanId', 'findings'])
+          && d.scanId == scanId
+          && d.findings is list
+          && (d.get('accessibility', null) == null || (d.accessibility is map && d.accessibility.issues.size() <= 200))
+          && (d.get('hygiene', null) == null || (d.hygiene is map && d.hygiene.issues.size() <= 200))
+          && (d.get('project', null) == null || (d.project is map && d.project.links.items.size() <= 300))
+          && (d.get('live', null) == null || (d.live is map && d.live.checks.size() <= 60))
+          && d.findingStatus is map
+          && d.uatCases is list && d.uatCases.size() <= 500;
+      }
+      allow read, delete: if ownsExisting();
+      allow create: if ownsIncoming() && valid();
+      allow update: if ownsExisting() && keepsIdentity() && valid();
+    }
+  }
+}

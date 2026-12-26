@@ -1,0 +1,20 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "scans",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "userId", "order": "ASCENDING" },
+        { "fieldPath": "createdAt", "order": "DESCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": [
+    { "collectionGroup": "scanDetails", "fieldPath": "findings", "indexes": [] },
+    { "collectionGroup": "scanDetails", "fieldPath": "findingStatus", "indexes": [] },
+    { "collectionGroup": "scanDetails", "fieldPath": "uatCases", "indexes": [] },
+    { "collectionGroup": "scanDetails", "fieldPath": "endpoints", "indexes": [] },
+    { "collectionGroup": "scanDetails", "fieldPath": "forms", "indexes": [] },
+    { "collectionGroup": "scanDetails", "fieldPath": "engines", "indexes": [] }
+  ]
+}
