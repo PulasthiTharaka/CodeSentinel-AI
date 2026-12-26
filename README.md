@@ -60,6 +60,16 @@ All screenshots show the built-in sample data.
 
 ![Diagram from frontend modules through API routes and the sign-in check to the database](docs/screenshots/architecture.png)
 
+## Tech stack
+
+| Area | Tools |
+|---|---|
+| Front end | React 18, TypeScript, Vite, Tailwind CSS, Recharts, Mermaid |
+| Back end | Node.js, Express, TypeScript, Zod |
+| Reports | jsPDF, ExcelJS |
+| Accounts | Firebase (optional) |
+| Tests | Vitest |
+
 ## Quick start (Windows PowerShell)
 
 You need [Node.js](https://nodejs.org) 20.19 or newer, and Git. The commands use `npm.cmd` because PowerShell often blocks the plain `npm` script. On macOS and Linux, use `npm`.
@@ -354,6 +364,10 @@ npm.cmd run build
 - Static rules match patterns, and the cross-file checks follow common ways to declare routes and send requests. Unusual routing or addresses built at run time are missed, and safe code may be flagged.
 - Very large results are shortened to fit one Firestore record. The scan says so. The complete result stays in the browser that ran it. Other devices show a warning, because exports made there are incomplete.
 - Results can include false positives and can miss issues. Use them alongside a manual review.
+
+## Author
+
+**Pulasthi Gunasekara** · [GitHub](https://github.com/PulasthiTharaka) · [Portfolio](https://portfolio-9b9f7.web.app)
 
 ## License
 
